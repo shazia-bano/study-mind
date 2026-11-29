@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Study-Mind | AI Learning Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+
+  <div class="app-layout">
+
+    <aside class="sidebar">
+      <h2>Study-Mind</h2>
+      <p class="sidebar-subtitle">AI Learning Assistant</p>
+
+      <nav>
+        <button class="nav-item active" onclick="showSection('dashboard-section', this)">Dashboard</button>
+        <button class="nav-item" onclick="showSection('explain-section', this)">Explain Topic</button>
+        <button class="nav-item" onclick="showSection('summarize-section', this)">Summarize Notes</button>
+        <button class="nav-item" onclick="showSection('quiz-section', this)">Generate Quiz</button>
+        <button class="nav-item" onclick="showSection('flashcards-section', this)">Flashcards</button>
+      </nav>
+
+      <div class="sidebar-bottom">Learn Smarter. Every Day.</div>
+    </aside>
+
+    <main class="main-content">
+
+      <header class="topbar">
+        <div>
+          <h1>My Learning Space</h1>
+          <p>Your personal AI-powered study dashboard</p>
+        </div>
+      </header>
+
+      <section id="dashboard-section" class="page-section">
+        <div class="welcome-card">
+          <h2>Welcome to Study-Mind!</h2>
+          <p>Learn, revise and test your knowledge with the power of AI.</p>
+        </div>
+
+        <h2 class="section-heading">Your Learning Tools</h2>
+
+        <div class="feature-grid">
+          <div class="feature-card">
+            <h3><i data-lucide="book-open"></i> Explain Topic</h3>
+            <p>Understand difficult concepts in simple language.</p>
+            <button onclick="showSection('explain-section')">Explore</button>
+          </div>
+
+          <div class="feature-card">
+            <h3><i data-lucide="file-text"></i> Summarize Notes</h3>
+            <p>Convert lengthy notes into easy summaries.</p>
+            <button onclick="showSection('summarize-section')">Explore</button>
+          </div>
+
+          <div class="feature-card">
+            <h3><i data-lucide="clipboard-check"></i> Generate Quiz</h3>
+            <p>Test your knowledge with AI-generated questions.</p>
+            <button onclick="showSection('quiz-section')">Explore</button>
+          </div>
+
+          <div class="feature-card">
+            <h3><i data-lucide="layers"></i> Flashcards</h3>
+            <p>Remember important concepts with interactive cards.</p>
+            <button onclick="showSection('flashcards-section')">Explore</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="explain-section" class="page-section" hidden>
+        <div class="tool-card">
+          <h2>Explain Topic</h2>
+          <p>Enter any topic to understand it in simple language.</p>
+          <input type="text" id="topic" placeholder="Enter a topic...">
+          <button onclick="explain()">Explain Topic</button>
+
+          <div class="notes-actions">
+            <button type="button" onclick="copyExplainNotes()">
+              <i data-lucide="copy"></i>
+              Copy Notes
+            </button>
+
+            <button type="button" onclick="downloadExplainPDF()">
+              <i data-lucide="file-down"></i>
+              Download PDF
+            </button>
+
+            <button type="button" onclick="speakExplainNotes()">
+              <i data-lucide="volume-2"></i>
+              Listen to Explanation
+            </button>
+
+            <button type="button" onclick="pauseExplainSpeech()">
+              <i data-lucide="pause"></i>
+              Pause
+            </button>
+
+            <button type="button" onclick="resumeExplainSpeech()">
+              <i data-lucide="play"></i>
+              Resume
+            </button>
+
+            <button type="button" onclick="stopExplainSpeech()">
+              <i data-lucide="square"></i>
+              Stop
+            </button>
+
+            <select id="speechVoice" aria-label="Choose voice">
+              <option value="">Loading voices...</option>
+            </select>
+
+            <label for="speechRate">Speaking Speed</label>
+            <input type="range" id="speechRate" min="0.7" max="1.2" step="0.1" value="0.9">
+
+            <button type="button" onclick="previewExplainVoice()">
+              <i data-lucide="headphones"></i>
+              Preview Voice
+            </button>
+
+
+          </div>
+
+          <div id="explainOutput"></div>
+        </div>
+      </section>
+
+      <section id="summarize-section" class="page-section" hidden>
+        <div class="tool-card">
+          <h2>Summarize Notes</h2>
+          <p>Paste your notes and generate a simple summary.</p>
+          <textarea id="notes" placeholder="Paste your study notes here..."></textarea>
+          <button onclick="summarize()">Summarize Notes</button>
+          <div id="summaryOutput"></div>
+        </div>
+      </section>
+
+      <section id="quiz-section" class="page-section" hidden>
+        <div class="tool-card">
+          <h2>Generate Quiz</h2>
+          <p>Test your knowledge with AI-generated questions.</p>
+          <input type="text" id="quizTopic" placeholder="Enter quiz topic...">
+          <button onclick="generateQuiz()">Generate Quiz</button>
+          <div id="quizContainer"></div>
+        </div>
+      </section>
+
+      <section id="flashcards-section" class="page-section" hidden>
+        <div class="tool-card">
+          <h2>Interactive Flashcards</h2>
+          <p>Generate flashcards to improve your revision.</p>
+          <input type="text" id="flashcardTopic" placeholder="Enter a topic...">
+          <button onclick="generateFlashcards()">Generate Flashcards</button>
+          <div id="flashcardsOutput"></div>
+        </div>
+      </section>
+
+      <div id="output"></div>
+
+      <footer>
+        © 2026 Study-Mind | AI-Powered Learning Platform
+      </footer>
+
+    </main>
+  </div>
+
+  <script>
+    function showSection(sectionId, clickedButton) {
+      document.querySelectorAll(".page-section").forEach(section => {
+        section.hidden = true;
+      });
+
+      const selectedSection = document.getElementById(sectionId);
+      if (selectedSection) selectedSection.hidden = false;
+
+      document.querySelectorAll(".nav-item").forEach(button => {
+        button.classList.remove("active");
+      });
+
+      if (clickedButton && clickedButton.classList.contains("nav-item")) {
+        clickedButton.classList.add("active");
+      } else {
+        const navButton = document.querySelector(
+          `.nav-item[onclick*="${sectionId}"]`
+        );
+        if (navButton) navButton.classList.add("active");
+      }
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <script src="script.js"></script>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+
+</html>
