@@ -1167,7 +1167,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // ===== STUDENT PROFILE =====
 
-function saveStudentProfile() {
+
+async function saveStudentProfile() {
     const profile = {
         name: document.getElementById("studentName").value.trim(),
         college: document.getElementById("collegeName").value.trim(),
@@ -1180,13 +1181,19 @@ function saveStudentProfile() {
         return;
     }
 
-    localStorage.setItem(
-        "studyMindProfile",
-        JSON.stringify(profile)
-    );
+    localStorage.setItem("studyMindProfile", JSON.stringify(profile));
 
     showProfileMessage("Profile saved successfully!", "success");
     updateWelcomeHeading(profile.name);
+
+    const synced = await syncStudentDataToCloud();
+
+    if (!synced) {
+        showProfileMessage(
+            "Profile saved locally, but cloud sync failed.",
+            "error"
+        );
+    }
 }
 
 function loadStudentProfile() {
