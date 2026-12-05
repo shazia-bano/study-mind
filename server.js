@@ -1,10 +1,24 @@
 
 const express = require("express");
+const mongoose = require("mongoose");
 const cors = require("cors");
 const path = require("path");
+const bcrypt = require("bcryptjs");
+const session = require("express-session");
+const MongoStore = require("connect-mongo").default;
+const User = require("./models/User");
 require("dotenv").config();
 
 const app = express();
+// ===== MONGODB CONNECTION =====
+
+mongoose.connect(process.env.MONGODB_URI)
+    .then(() => {
+        console.log("MongoDB connected successfully!");
+    })
+    .catch((error) => {
+        console.error("MongoDB connection failed:", error.message);
+    });
 const PORT = 3000;
 
 // ==========================================
@@ -13,6 +27,49 @@ const PORT = 3000;
 
 app.use(cors());
 app.use(express.json({ limit: "5mb" }));
+// ===== SESSION CONFIGURATION =====
+
+app.use(
+    session({
+        name: "studyMind.sid",
+        secret: process.env.SESSION_SECRET,
+        resave: false,
+        saveUninitialized: false,
+
+        store: MongoStore.create({
+            mongoUrl: process.env.MONGODB_URI,
+            collectionName: "sessions",
+            ttl: 7 * 24 * 60 * 60
+        }),
+
+        cookie: {
+            httpOnly: true,
+            secure: false,
+            sameSite: "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000
+        }
+    })
+);
+
+// ===== PROTECT STUDENT DASHBOARD =====
+
+app.use((req, res, next) => {
+    const protectedPaths = [
+        "/",
+        "/index.html",
+        "/test-dashboard"
+    ];
+
+    if (
+        protectedPaths.includes(req.path) &&
+        !req.session.userId
+    ) {
+        return res.redirect("/auth.html");
+    }
+
+    next();
+});
+
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/test-dashboard", (req, res) => {
@@ -95,6 +152,448 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+// ==========================================
+// AUTHENTICATION ROUTES
+// ==========================================
+
+// STUDENT SIGNUP
+app.post("/api/auth/signup", async (req, res) => {
+    try {
+        const { name, email, password } = req.body;
+
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !name.trim() ||
+            !email.trim() ||
+            !password
+        ) {
+            return res.status(400).json({
+                error: "Please fill in all fields."
+            });
+        }
+
+        if (name.trim().length > 80) {
+            return res.status(400).json({
+                error: "Name must be 80 characters or fewer."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/.test(normalizedEmail)) {
+           return res.status(400).json({
+              error: "Only @gmail.com email addresses are allowed."
+           });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({
+                error: "Password must be at least 8 characters."
+            });
+        }
+
+        if (password.length > 72) {
+            return res.status(400).json({
+                error: "Password is too long."
+            });
+        }
+
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
+
+        if (existingUser) {
+            return res.status(409).json({
+                error: "An account with this email already exists."
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 12);
+
+        const user = await User.create({
+            name: name.trim(),
+            email: normalizedEmail,
+            password: hashedPassword
+        });
+
+        req.session.userId = user._id.toString();
+
+        req.session.save((error) => {
+            if (error) {
+                console.error("Signup session error:", error);
+                return res.status(500).json({
+                    error: "Account created, but login session failed."
+                });
+            }
+
+            res.status(201).json({
+                status: "success",
+                message: "Account created successfully!",
+                user: {
+                    id: user._id,
+                    name: user.name,
+                    email: user.email
+                }
+            });
+        });
+
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({
+                error: "This email is already registered."
+            });
+        }
+
+        console.error("Signup Error:", error.message);
+
+        res.status(500).json({
+            error: "Unable to create account."
+        });
+    }
+});
+
+// STUDENT LOGIN
+app.post("/api/auth/login", async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        // Check required fields
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password
+        ) {
+            return res.status(400).json({
+                error: "Please enter email and password."
+            });
+        }
+
+        // Allow only Gmail addresses
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/.test(normalizedEmail)) {
+            return res.status(400).json({
+                error: "Only @gmail.com email addresses are allowed."
+            });
+        }
+
+        // Find user in MongoDB
+        const user = await User.findOne({
+            email: normalizedEmail
+        }).select("+password");
+
+        if (!user) {
+            return res.status(401).json({
+                error: "Invalid email or password."
+            });
+        }
+
+        // Verify password
+        const passwordMatches = await bcrypt.compare(
+            password,
+            user.password
+        );
+
+        if (!passwordMatches) {
+            return res.status(401).json({
+                error: "Invalid email or password."
+            });
+        }
+
+        // Create login session
+        req.session.regenerate((error) => {
+            if (error) {
+                console.error("Session error:", error);
+                return res.status(500).json({
+                    error: "Unable to start login session."
+                });
+            }
+
+            req.session.userId = user._id.toString();
+
+            req.session.save((saveError) => {
+                if (saveError) {
+                    console.error("Session save error:", saveError);
+                    return res.status(500).json({
+                        error: "Unable to save login session."
+                    });
+                }
+
+                res.json({
+                    status: "success",
+                    message: "Login successful!",
+                    user: {
+                        id: user._id,
+                        name: user.name,
+                        email: user.email
+                    }
+                });
+            });
+        });
+
+    } catch (error) {
+        console.error("Login Error:", error.message);
+
+        res.status(500).json({
+            error: "Unable to login."
+        });
+    }
+});
+
+
+// ===== CHECK LOGGED-IN STUDENT =====
+app.get("/api/auth/me", async (req, res) => {
+    try {
+        if (!req.session.userId) {
+            return res.status(401).json({
+                authenticated: false,
+                error: "Please login first."
+            });
+        }
+
+        const user = await User.findById(req.session.userId);
+
+        if (!user) {
+            req.session.destroy(() => {});
+
+            return res.status(401).json({
+                authenticated: false,
+                error: "Student account not found."
+            });
+        }
+
+        res.json({
+            authenticated: true,
+            user: {
+                id: user._id.toString(),
+                name: user.name,
+                email: user.email
+            }
+        });
+
+    } catch (error) {
+        console.error("Authentication Check Error:", error.message);
+
+        res.status(500).json({
+            authenticated: false,
+            error: "Unable to verify login."
+        });
+    }
+});
+
+
+// ===== STUDENT DATA: GET FROM MONGODB =====
+app.get("/api/student/data", async (req, res) => {
+    try {
+        if (!req.session.userId) {
+            return res.status(401).json({
+                error: "Please login first."
+            });
+        }
+
+        const user = await User.findById(req.session.userId);
+
+        if (!user) {
+            return res.status(404).json({
+                error: "Student account not found."
+            });
+        }
+
+        res.json({
+            status: "success",
+            profile: user.profile || {
+                name: "",
+                college: "",
+                course: "",
+                year: ""
+            },
+            savedNotes: (user.savedNotes || []).map(note => ({
+                id: note.id,
+                title: note.title,
+                content: note.content,
+                createdAt: note.createdAt
+                    ? new Date(note.createdAt).toLocaleString()
+                    : ""
+            }))
+        });
+
+    } catch (error) {
+        console.error("Get Student Data Error:", error);
+
+        res.status(500).json({
+            error: "Unable to fetch student data."
+        });
+    }
+});
+
+
+// ===== STUDENT DATA: SAVE TO MONGODB =====
+app.put("/api/student/data", async (req, res) => {
+    try {
+        if (!req.session.userId) {
+            return res.status(401).json({
+                error: "Please login first."
+            });
+        }
+
+        const { profile, savedNotes } = req.body;
+
+        if (
+            !profile ||
+            typeof profile !== "object" ||
+            Array.isArray(profile) ||
+            !Array.isArray(savedNotes)
+        ) {
+            return res.status(400).json({
+                error: "Invalid student data."
+            });
+        }
+
+        if (savedNotes.length > 500) {
+            return res.status(400).json({
+                error: "You can save a maximum of 500 notes."
+            });
+        }
+
+        const profileFields = ["name", "college", "course", "year"];
+
+        for (const field of profileFields) {
+            if (
+                profile[field] !== undefined &&
+                typeof profile[field] !== "string"
+            ) {
+                return res.status(400).json({
+                    error: "Invalid profile information."
+                });
+            }
+        }
+
+        const cleanProfile = {
+            name: (profile.name || "").trim().slice(0, 100),
+            college: (profile.college || "").trim().slice(0, 150),
+            course: (profile.course || "").trim().slice(0, 150),
+            year: (profile.year || "").trim().slice(0, 50)
+        };
+
+        const cleanNotes = [];
+
+        for (const note of savedNotes) {
+            if (
+                !note ||
+                typeof note !== "object" ||
+                typeof note.title !== "string" ||
+                typeof note.content !== "string" ||
+                !note.title.trim() ||
+                !note.content.trim() ||
+                note.title.length > 200 ||
+                note.content.length > 100000
+            ) {
+                return res.status(400).json({
+                    error: "Invalid saved note information."
+                });
+            }
+
+            const parsedDate = note.createdAt
+                ? new Date(note.createdAt)
+                : new Date();
+
+            cleanNotes.push({
+                id: typeof note.id === "string"
+                    ? note.id.slice(0, 100)
+                    : "",
+                title: note.title.trim(),
+                content: note.content,
+                createdAt: Number.isNaN(parsedDate.getTime())
+                    ? new Date()
+                    : parsedDate
+            });
+        }
+
+        const user = await User.findById(req.session.userId);
+
+        if (!user) {
+            return res.status(404).json({
+                error: "Student account not found."
+            });
+        }
+
+        user.profile = cleanProfile;
+        user.savedNotes = cleanNotes;
+
+        await user.save();
+
+        res.json({
+            status: "success",
+            message: "Student data saved successfully."
+        });
+
+    } catch (error) {
+        console.error("Save Student Data Error:", error);
+
+        res.status(500).json({
+            error: "Unable to save student data."
+        });
+    }
+});
+
+// ===== GET STUDENT PROFILE AND SAVED NOTES =====
+app.get("/api/student/data", async (req, res) => {
+    try {
+        if (!req.session.userId) {
+            return res.status(401).json({
+                error: "Please login first."
+            });
+        }
+
+        const user = await User.findById(req.session.userId);
+
+        if (!user) {
+            return res.status(404).json({
+                error: "Student account not found."
+            });
+        }
+
+        res.json({
+            status: "success",
+            profile: user.profile || {},
+            savedNotes: user.savedNotes || []
+        });
+
+    } catch (error) {
+        console.error("Get Student Data Error:", error.message);
+
+        res.status(500).json({
+            error: "Unable to fetch student data."
+        });
+    }
+});
+
+// STUDENT LOGOUT
+app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((error) => {
+        if (error) {
+            console.error("Logout Error:", error);
+
+            return res.status(500).json({
+                error: "Unable to logout."
+            });
+        }
+
+        res.clearCookie("studyMind.sid", {
+            httpOnly: true,
+            secure: false,
+            sameSite: "lax"
+        });
+
+        res.json({
+            status: "success",
+            message: "Logged out successfully."
+        });
+    });
+});
 
 // ==========================================
 // 1. EXPLAIN TOPIC
@@ -343,3 +842,4 @@ Rules:
 app.listen(PORT, () => {
     console.log(`Study-Mind server is running at http://localhost:${PORT}`);
 });
+

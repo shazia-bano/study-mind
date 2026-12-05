@@ -23,6 +23,37 @@
         <button class="nav-item" onclick="showSection('summarize-section', this)">Summarize Notes</button>
         <button class="nav-item" onclick="showSection('quiz-section', this)">Generate Quiz</button>
         <button class="nav-item" onclick="showSection('flashcards-section', this)">Flashcards</button>
+        <button class="nav-item" onclick="showSection('saved-notes-section', this)">
+          <i data-lucide="bookmark"></i> Saved Notes </button>
+
+        <button class="nav-item" onclick="showSection('profile-section', this)">
+
+          <i data-lucide="user-round"></i>
+          <span>My Profile</span>
+        </button>
+
+        <button class="nav-item" id="logoutButton" onclick="logoutStudent()">
+          <i data-lucide="log-out"></i>
+          <span>Logout</span>
+        </button>
+
+        <!-- SIDEBAR STUDENT PROFILE -->
+        <div class="sidebar-user-profile">
+          <div class="sidebar-user-avatar" id="sidebarAvatar">S</div>
+
+          <div class="sidebar-user-info">
+            <h4 id="sidebarStudentName">Student Name</h4>
+            <p>Student Account</p>
+          </div>
+        </div>
+
+
+        <button class="nav-item" id="themeToggle" onclick="toggleTheme()">
+          <i data-lucide="moon"></i>
+          <span>Dark Mode</span>
+        </button>
+
+
       </nav>
 
       <div class="sidebar-bottom">Learn Smarter. Every Day.</div>
@@ -37,15 +68,132 @@
         </div>
       </header>
 
+
       <section id="dashboard-section" class="page-section">
+
         <div class="welcome-card">
-          <h2>Welcome to Study-Mind!</h2>
+          <h2 id="welcomeHeading">Welcome to Study-Mind!</h2>
           <p>Learn, revise and test your knowledge with the power of AI.</p>
         </div>
 
+        <!-- STUDENT PROFILE OVERVIEW -->
+        <div class="student-overview-card">
+
+          <div class="student-avatar" id="studentAvatar">
+            S
+          </div>
+
+          <div class="student-overview-info">
+            <h3 id="dashboardStudentName">Student Name</h3>
+            <p id="dashboardCollege">College / University</p>
+            <div class="student-academic-details">
+              <span id="dashboardCourse">Course / Branch</span>
+              <span id="dashboardYear">Academic Year</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- LEARNING ANALYTICS -->
+        <h2 class="section-heading">Your Learning Analytics</h2>
+
+        <div class="analytics-grid">
+
+          <div class="analytics-card">
+            <div class="analytics-icon">
+              <i data-lucide="bookmark"></i>
+            </div>
+            <h3 id="totalSavedNotes">0</h3>
+            <p>Saved Notes</p>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-icon">
+              <i data-lucide="clipboard-check"></i>
+            </div>
+            <h3 id="totalQuizzes">0</h3>
+            <p>Completed Quizzes</p>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-icon">
+              <i data-lucide="target"></i>
+            </div>
+            <h3 id="averageQuizScore">0%</h3>
+            <p>Average Quiz Score</p>
+          </div>
+
+          <div class="analytics-card">
+            <div class="analytics-icon">
+              <i data-lucide="layers"></i>
+            </div>
+            <h3 id="totalFlashcards">0</h3>
+            <p>Flashcards Generated</p>
+          </div>
+
+        </div>
+
+        <!-- STUDY STREAK TRACKER -->
+        <h2 class="section-heading">Your Study Streak</h2>
+
+        <div class="streak-grid">
+
+          <div class="streak-card">
+            <div class="streak-icon">
+              <i data-lucide="flame"></i>
+            </div>
+            <h3 id="currentStreak">0 Days</h3>
+            <p>Current Streak</p>
+          </div>
+
+          <div class="streak-card">
+            <div class="streak-icon">
+              <i data-lucide="trophy"></i>
+            </div>
+            <h3 id="longestStreak">0 Days</h3>
+            <p>Longest Streak</p>
+          </div>
+
+          <div class="streak-card">
+            <div class="streak-icon">
+              <i data-lucide="calendar-check"></i>
+            </div>
+            <h3 id="lastStudyDate">Not yet</h3>
+            <p>Last Study Date</p>
+          </div>
+
+        </div>
+
+        <!-- WEEKLY STUDY ACTIVITY -->
+        <h2 class="section-heading">Weekly Study Activity</h2>
+
+        <div class="weekly-chart-card">
+          <div class="weekly-chart-header">
+            <div>
+              <h3>Your Weekly Progress</h3>
+              <p>Track your learning activities each day.</p>
+            </div>
+            <span id="weeklyTotal">0 Activities</span>
+          </div>
+
+          <div id="weeklyChart" class="weekly-chart">
+            <!-- Chart bars will be generated using JavaScript -->
+          </div>
+        </div>
+
+        <h2 class="section-heading">Recent Learning Activity</h2>
+
+        <div class="analytics-activity-card">
+          <div id="recentActivity">
+            <p>No learning activity yet. Start learning to see your progress!</p>
+          </div>
+        </div>
+
+        <!-- LEARNING TOOLS -->
         <h2 class="section-heading">Your Learning Tools</h2>
 
         <div class="feature-grid">
+
           <div class="feature-card">
             <h3><i data-lucide="book-open"></i> Explain Topic</h3>
             <p>Understand difficult concepts in simple language.</p>
@@ -69,8 +217,11 @@
             <p>Remember important concepts with interactive cards.</p>
             <button onclick="showSection('flashcards-section')">Explore</button>
           </div>
+
         </div>
+
       </section>
+
 
       <section id="explain-section" class="page-section" hidden>
         <div class="tool-card">
@@ -88,6 +239,9 @@
             <button type="button" onclick="downloadExplainPDF()">
               <i data-lucide="file-down"></i>
               Download PDF
+            </button>
+            <button type="button" onclick="saveExplainNotes()">
+              <i data-lucide="bookmark-plus"></i> Save Notes
             </button>
 
             <button type="button" onclick="speakExplainNotes()">
@@ -158,6 +312,83 @@
           <div id="flashcardsOutput"></div>
         </div>
       </section>
+      <section id="saved-notes-section" class="page-section" hidden>
+        <div class="tool-card">
+          <h2>
+            <i data-lucide="bookmark"></i>
+            My Saved Notes
+          </h2>
+
+          <p>Access and manage your previously saved explanations.</p>
+
+          <div class="notes-controls">
+            <input type="text" id="searchSavedNotes" placeholder="Search your saved notes..."
+              oninput="loadSavedNotes()">
+
+            <select id="sortSavedNotes" onchange="loadSavedNotes()">
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+            </select>
+          </div>
+
+          <div id="savedNotesList">
+            <p>No saved notes yet. Save an explanation to see it here.</p>
+          </div>
+        </div>
+
+        <div class="tool-card" id="savedNoteViewer" hidden>
+          <h2 id="savedNoteTitle">Saved Note</h2>
+
+          <div id="savedNoteContent" class="ai-answer"></div>
+
+          <button type="button" onclick="closeSavedNote()">
+            Back to Saved Notes
+          </button>
+        </div>
+      </section>
+
+      <!-- MY PROFILE SECTION -->
+      <section id="profile-section" class="page-section" hidden>
+
+        <div class="tool-card profile-card">
+          <h2>
+            <i data-lucide="user-round"></i>
+            My Student Profile
+          </h2>
+
+          <p>Manage your personal and academic information.</p>
+
+          <div class="profile-form">
+
+            <label for="studentName">Student Name</label>
+            <input type="text" id="studentName" placeholder="Enter your name">
+
+            <label for="collegeName">College / University</label>
+            <input type="text" id="collegeName" placeholder="Enter your college name">
+
+            <label for="studentCourse">Course / Branch</label>
+            <input type="text" id="studentCourse" placeholder="Example: BCA, B.Tech, B.Sc">
+
+            <label for="studentYear">Academic Year</label>
+            <select id="studentYear">
+              <option value="">Select your year</option>
+              <option value="1st Year">1st Year</option>
+              <option value="2nd Year">2nd Year</option>
+              <option value="3rd Year">3rd Year</option>
+              <option value="4th Year">4th Year</option>
+            </select>
+
+            <button type="button" onclick="saveStudentProfile()">
+              <i data-lucide="save"></i>
+              Save Profile
+            </button>
+
+            <div id="profileMessage"></div>
+
+          </div>
+        </div>
+
+      </section>
 
       <div id="output"></div>
 
@@ -169,6 +400,7 @@
   </div>
 
   <script>
+
     function showSection(sectionId, clickedButton) {
       document.querySelectorAll(".page-section").forEach(section => {
         section.hidden = true;
@@ -190,6 +422,7 @@
         if (navButton) navButton.classList.add("active");
       }
     }
+
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
