@@ -599,7 +599,7 @@ function getSavedNotes() {
 }
 
 
-function saveExplainNotes() {
+async function saveExplainNotes() {
     const topic = document.getElementById("topic").value.trim();
 
     if (!currentExplainNotes) {
@@ -627,16 +627,25 @@ function saveExplainNotes() {
         JSON.stringify(notes)
     );
 
-    showMessage(
-        "Notes saved successfully!",
-        "success",
-        "explainOutput"
-    );
-
     loadSavedNotes();
 
-    // Record learning activity
     addLearningActivity("Saved notes: " + newNote.title);
+
+    const synced = await syncStudentDataToCloud();
+
+    if (synced) {
+        showMessage(
+            "Notes saved successfully!",
+            "success",
+            "explainOutput"
+        );
+    } else {
+        showMessage(
+            "Notes saved locally, but cloud sync failed.",
+            "error",
+            "explainOutput"
+        );
+    }
 }
 
 
@@ -728,21 +737,26 @@ function closeSavedNote() {
   document.getElementById("savedNotesList").hidden = false;
 }
 
-function deleteSavedNote(id) {
-  const updatedNotes = getSavedNotes().filter(
-    note => note.id !== id
-  );
+async function deleteSavedNote(id) {
+    const updatedNotes = getSavedNotes().filter(
+        note => note.id !== id
+    );
 
-  localStorage.setItem(
-    "studyMindSavedNotes",
-    JSON.stringify(updatedNotes)
-  );
+    localStorage.setItem(
+        "studyMindSavedNotes",
+        JSON.stringify(updatedNotes)
+    );
 
-  closeSavedNote();
-  loadSavedNotes();
-  addLearningActivity("Deleted a saved note.");
+    closeSavedNote();
+    loadSavedNotes();
+    addLearningActivity("Deleted a saved note.");
+
+    const synced = await syncStudentDataToCloud();
+
+    if (!synced) {
+        console.error("Deleted note could not be synced with MongoDB.");
+    }
 }
-
 
 // ==========================================
 // 10. LEARNING ANALYTICS
