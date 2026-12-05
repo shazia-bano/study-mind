@@ -19,7 +19,7 @@ mongoose.connect(process.env.MONGODB_URI)
     .catch((error) => {
         console.error("MongoDB connection failed:", error.message);
     });
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // ==========================================
 // BASIC SETUP
@@ -28,7 +28,7 @@ const PORT = 3000;
 app.use(cors());
 app.use(express.json({ limit: "5mb" }));
 // ===== SESSION CONFIGURATION =====
-
+app.set("trust proxy", 1);
 app.use(
     session({
         name: "studyMind.sid",
@@ -44,7 +44,7 @@ app.use(
 
         cookie: {
             httpOnly: true,
-            secure: false,
+            secure: process.env.NODE_ENV === "production",
             sameSite: "lax",
             maxAge: 7 * 24 * 60 * 60 * 1000
         }
@@ -584,7 +584,7 @@ app.post("/api/auth/logout", (req, res) => {
 
         res.clearCookie("studyMind.sid", {
             httpOnly: true,
-            secure: false,
+            secure: process.env.NODE_ENV === "production",
             sameSite: "lax"
         });
 
